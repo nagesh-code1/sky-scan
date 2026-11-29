@@ -1,0 +1,9 @@
+# colcon build output
+build/
+install/
+log/
+# local test + recording output
+test_logs/
+__pycache__/
+*.pyc
+.pytest_cache/

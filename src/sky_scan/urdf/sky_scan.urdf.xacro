@@ -1,0 +1,313 @@
+<?xml version="1.0"?>
+<!--
+  SKY-SCAN quadcopter (X configuration).
+  Physics: 4 x MulticopterMotorModel (thrust + drag per rotor) driven by
+  MulticopterVelocityControl (Lee geometric controller) -> the drone really
+  flies on rotor thrust; ROS only sends a velocity setpoint.
+  Sensors: 360 deg planar lidar, IMU, ground-truth odometry.
+-->
+<robot name="sky_scan" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- record:=true -> the POV camera saves every frame (20 fps) for the demo video -->
+  <xacro:arg name="record" default="false"/>
+  <xacro:arg name="record_dir" default="/tmp/sky_scan_rec"/>
+  <xacro:property name="ns" value="sky_scan"/>
+  <xacro:property name="arm" value="0.18"/>          <!-- rotor x/y offset from centre (m) -->
+  <xacro:property name="rotor_z" value="0.055"/>
+  <xacro:property name="prop_r" value="0.10"/>
+  <xacro:property name="k_force" value="8.54858e-06"/>
+  <xacro:property name="k_moment" value="0.016"/>
+
+  <material name="body_grey"><color rgba="0.15 0.15 0.17 1"/></material>
+  <material name="arm_black"><color rgba="0.05 0.05 0.05 1"/></material>
+  <material name="prop_red"><color rgba="0.85 0.15 0.10 0.85"/></material>
+  <material name="prop_blue"><color rgba="0.10 0.35 0.90 0.85"/></material>
+  <material name="lidar_teal"><color rgba="0.0 0.75 0.75 1"/></material>
+  <material name="gear_grey"><color rgba="0.4 0.4 0.4 1"/></material>
+
+  <!-- ================= base ================= -->
+  <link name="base_link">
+    <inertial>
+      <mass value="1.5"/>
+      <inertia ixx="0.0347563" ixy="0" ixz="0" iyy="0.07" iyz="0" izz="0.0977"/>
+    </inertial>
+
+    <!-- body -->
+    <visual>
+      <geometry><box size="0.22 0.16 0.07"/></geometry>
+      <material name="body_grey"/>
+    </visual>
+    <!-- canopy -->
+    <visual>
+      <origin xyz="0.02 0 0.04"/>
+      <geometry><box size="0.14 0.10 0.02"/></geometry>
+      <material name="lidar_teal"/>
+    </visual>
+    <!-- two diagonal arms -->
+    <visual>
+      <origin xyz="0 0 0.02" rpy="0 0 ${pi/4}"/>
+      <geometry><box size="${2*arm*1.4142} 0.025 0.02"/></geometry>
+      <material name="arm_black"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0.02" rpy="0 0 ${-pi/4}"/>
+      <geometry><box size="${2*arm*1.4142} 0.025 0.02"/></geometry>
+      <material name="arm_black"/>
+    </visual>
+    <!-- motor bells -->
+    <xacro:macro name="motor_vis" params="x y">
+      <visual>
+        <origin xyz="${x} ${y} 0.035"/>
+        <geometry><cylinder radius="0.022" length="0.03"/></geometry>
+        <material name="arm_black"/>
+      </visual>
+    </xacro:macro>
+    <xacro:motor_vis x="${arm}" y="${-arm}"/>
+    <xacro:motor_vis x="${-arm}" y="${arm}"/>
+    <xacro:motor_vis x="${arm}" y="${arm}"/>
+    <xacro:motor_vis x="${-arm}" y="${-arm}"/>
+    <!-- landing skids -->
+    <visual>
+      <origin xyz="0 0.09 -0.095"/>
+      <geometry><box size="0.26 0.015 0.015"/></geometry>
+      <material name="gear_grey"/>
+    </visual>
+    <visual>
+      <origin xyz="0 -0.09 -0.095"/>
+      <geometry><box size="0.26 0.015 0.015"/></geometry>
+      <material name="gear_grey"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0.08 -0.06" rpy="0.2 0 0"/>
+      <geometry><box size="0.015 0.015 0.07"/></geometry>
+      <material name="gear_grey"/>
+    </visual>
+    <visual>
+      <origin xyz="0 -0.08 -0.06" rpy="-0.2 0 0"/>
+      <geometry><box size="0.015 0.015 0.07"/></geometry>
+      <material name="gear_grey"/>
+    </visual>
+
+    <!-- collisions: frame + skids -->
+    <collision>
+      <origin xyz="0 0 0.02"/>
+      <geometry><box size="0.47 0.47 0.06"/></geometry>
+    </collision>
+    <collision>
+      <origin xyz="0 0.09 -0.095"/>
+      <geometry><box size="0.26 0.02 0.02"/></geometry>
+    </collision>
+    <collision>
+      <origin xyz="0 -0.09 -0.095"/>
+      <geometry><box size="0.26 0.02 0.02"/></geometry>
+    </collision>
+  </link>
+
+  <!-- ================= rotors ================= -->
+  <xacro:macro name="rotor" params="idx x y mat">
+    <link name="rotor_${idx}">
+      <inertial>
+        <mass value="0.005"/>
+        <inertia ixx="9.75e-07" ixy="0" ixz="0" iyy="0.000273104" iyz="0" izz="0.000274004"/>
+      </inertial>
+      <visual>
+        <geometry><cylinder radius="${prop_r}" length="0.006"/></geometry>
+        <material name="${mat}"/>
+      </visual>
+      <visual>
+        <geometry><box size="${2*prop_r} 0.02 0.008"/></geometry>
+        <material name="arm_black"/>
+      </visual>
+    </link>
+    <joint name="rotor_${idx}_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="rotor_${idx}"/>
+      <origin xyz="${x} ${y} ${rotor_z}"/>
+      <axis xyz="0 0 1"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- 0/1 spin CCW, 2/3 spin CW (diagonal pairs) -->
+  <xacro:rotor idx="0" x="${arm}"  y="${-arm}" mat="prop_red"/>
+  <xacro:rotor idx="1" x="${-arm}" y="${arm}"  mat="prop_blue"/>
+  <xacro:rotor idx="2" x="${arm}"  y="${arm}"  mat="prop_red"/>
+  <xacro:rotor idx="3" x="${-arm}" y="${-arm}" mat="prop_blue"/>
+
+  <!-- ================= sensor frames ================= -->
+  <link name="lidar_link">
+    <visual>
+      <geometry><cylinder radius="0.03" length="0.035"/></geometry>
+      <material name="lidar_teal"/>
+    </visual>
+  </link>
+  <joint name="lidar_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="lidar_link"/>
+    <origin xyz="0 0 0.10"/>
+  </joint>
+
+  <!-- forward POV camera under the nose, tilted 10 deg down -->
+  <link name="camera_link">
+    <visual>
+      <origin xyz="-0.01 0 0" rpy="0 ${pi/2} 0"/>
+      <geometry><cylinder radius="0.015" length="0.03"/></geometry>
+      <material name="arm_black"/>
+    </visual>
+  </link>
+  <joint name="camera_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="camera_link"/>
+    <origin xyz="0.125 0 -0.01" rpy="0 0.17 0"/>
+  </joint>
+
+  <link name="imu_link"/>
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+  </joint>
+
+  <!-- ================= Gazebo sensors ================= -->
+  <gazebo reference="lidar_link">
+    <sensor name="lidar" type="gpu_lidar">
+      <topic>${ns}/scan</topic>
+      <gz_frame_id>lidar_link</gz_frame_id>
+      <update_rate>10</update_rate>
+      <always_on>1</always_on>
+      <visualize>true</visualize>
+      <lidar>
+        <scan>
+          <horizontal>
+            <samples>360</samples>
+            <resolution>1</resolution>
+            <min_angle>-3.14159</min_angle>
+            <max_angle>3.14159</max_angle>
+          </horizontal>
+          <vertical>
+            <samples>1</samples>
+            <min_angle>0</min_angle>
+            <max_angle>0</max_angle>
+          </vertical>
+        </scan>
+        <range>
+          <min>0.15</min>
+          <max>10.0</max>
+          <resolution>0.01</resolution>
+        </range>
+        <noise>
+          <type>gaussian</type>
+          <mean>0</mean>
+          <stddev>0.01</stddev>
+        </noise>
+      </lidar>
+    </sensor>
+  </gazebo>
+
+  <!-- Gazebo renders this only while something subscribes (GUI POV panel / RViz) -->
+  <gazebo reference="camera_link">
+    <sensor name="pov_camera" type="camera">
+      <topic>${ns}/camera</topic>
+      <gz_frame_id>camera_link</gz_frame_id>
+      <xacro:if value="$(arg record)"><update_rate>20</update_rate></xacro:if>
+      <xacro:unless value="$(arg record)"><update_rate>10</update_rate></xacro:unless>
+      <always_on>1</always_on>
+      <camera>
+        <horizontal_fov>1.4</horizontal_fov>
+        <image>
+          <width>480</width>
+          <height>270</height>
+          <format>R8G8B8</format>
+        </image>
+        <clip>
+          <near>0.05</near>
+          <far>40</far>
+        </clip>
+        <xacro:if value="$(arg record)">
+          <save enabled="true"><path>$(arg record_dir)/pov</path></save>
+        </xacro:if>
+      </camera>
+    </sensor>
+  </gazebo>
+
+  <gazebo reference="imu_link">
+    <sensor name="imu" type="imu">
+      <topic>${ns}/imu</topic>
+      <gz_frame_id>imu_link</gz_frame_id>
+      <update_rate>100</update_rate>
+      <always_on>1</always_on>
+    </sensor>
+  </gazebo>
+
+  <!-- ================= Gazebo plugins ================= -->
+  <xacro:macro name="motor_model" params="idx dir">
+    <plugin filename="gz-sim-multicopter-motor-model-system"
+            name="gz::sim::systems::MulticopterMotorModel">
+      <robotNamespace>${ns}</robotNamespace>
+      <jointName>rotor_${idx}_joint</jointName>
+      <linkName>rotor_${idx}</linkName>
+      <turningDirection>${dir}</turningDirection>
+      <timeConstantUp>0.0125</timeConstantUp>
+      <timeConstantDown>0.025</timeConstantDown>
+      <maxRotVelocity>800.0</maxRotVelocity>
+      <motorConstant>${k_force}</motorConstant>
+      <momentConstant>${k_moment}</momentConstant>
+      <commandSubTopic>gazebo/command/motor_speed</commandSubTopic>
+      <actuator_number>${idx}</actuator_number>
+      <rotorDragCoefficient>8.06428e-05</rotorDragCoefficient>
+      <rollingMomentCoefficient>1e-06</rollingMomentCoefficient>
+      <motorSpeedPubTopic>motor_speed/${idx}</motorSpeedPubTopic>
+      <rotorVelocitySlowdownSim>10</rotorVelocitySlowdownSim>
+      <motorType>velocity</motorType>
+    </plugin>
+  </xacro:macro>
+
+  <xacro:macro name="rotor_cfg" params="idx dir">
+    <rotor>
+      <jointName>rotor_${idx}_joint</jointName>
+      <forceConstant>${k_force}</forceConstant>
+      <momentConstant>${k_moment}</momentConstant>
+      <direction>${dir}</direction>
+    </rotor>
+  </xacro:macro>
+
+  <gazebo>
+    <xacro:motor_model idx="0" dir="ccw"/>
+    <xacro:motor_model idx="1" dir="ccw"/>
+    <xacro:motor_model idx="2" dir="cw"/>
+    <xacro:motor_model idx="3" dir="cw"/>
+
+    <plugin filename="gz-sim-multicopter-control-system"
+            name="gz::sim::systems::MulticopterVelocityControl">
+      <robotNamespace>${ns}</robotNamespace>
+      <commandSubTopic>gazebo/command/twist</commandSubTopic>
+      <enableSubTopic>enable</enableSubTopic>
+      <comLinkName>base_link</comLinkName>
+      <velocityGain>2.7 2.7 2.7</velocityGain>
+      <attitudeGain>2 3 0.15</attitudeGain>
+      <angularRateGain>0.4 0.52 0.18</angularRateGain>
+      <maximumLinearAcceleration>2 2 2</maximumLinearAcceleration>
+      <maximumLinearVelocity>2 2 2</maximumLinearVelocity>
+      <maximumAngularVelocity>1.5 1.5 1.5</maximumAngularVelocity>
+      <rotorConfiguration>
+        <xacro:rotor_cfg idx="0" dir="1"/>
+        <xacro:rotor_cfg idx="1" dir="1"/>
+        <xacro:rotor_cfg idx="2" dir="-1"/>
+        <xacro:rotor_cfg idx="3" dir="-1"/>
+      </rotorConfiguration>
+    </plugin>
+
+    <plugin filename="gz-sim-odometry-publisher-system"
+            name="gz::sim::systems::OdometryPublisher">
+      <dimensions>3</dimensions>
+      <odom_frame>odom</odom_frame>
+      <robot_base_frame>base_link</robot_base_frame>
+      <odom_publish_frequency>30</odom_publish_frequency>
+      <odom_topic>${ns}/odom</odom_topic>
+      <tf_topic>${ns}/tf</tf_topic>
+    </plugin>
+
+    <plugin filename="gz-sim-joint-state-publisher-system"
+            name="gz::sim::systems::JointStatePublisher">
+      <topic>${ns}/joint_states</topic>
+    </plugin>
+  </gazebo>
+</robot>

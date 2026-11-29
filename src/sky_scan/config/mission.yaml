@@ -1,0 +1,20 @@
+# SKY-SCAN mission parameters
+sky_scan_mission:
+  ros__parameters:
+    use_sim_time: true
+    cruise_altitude: 1.2        # m
+    cruise_speed: 0.6           # m/s
+    waypoint_tolerance: 0.35    # m
+    waypoint_timeout: 90.0      # s (sim) before a waypoint is skipped
+    hold_time: 1.0              # s hover at each waypoint
+    drone_radius: 0.36          # m, rotor tip radius
+    safety_margin: 0.30         # m, extra clearance kept around the drone
+    # Exploration tour (x, y) in the world/odom frame, flattened pairs.
+    # Each leg is chosen so an obstacle sits on (or next to) the straight line.
+    waypoints: [5.5, 0.0,     # WP1 room A, behind the shelf
+                9.0, 0.0,     # WP2 through the doorway
+                14.5, 2.5,    # WP3 room B north, past the crate
+                10.0, 0.0,    # WP4 around the half-wall end
+                14.5, -2.5,   # WP5 room B south, past the blue box
+                9.0, 0.0,     # WP6 back through the doorway
+                1.0, -3.0]    # WP7 room A south, past the pillar

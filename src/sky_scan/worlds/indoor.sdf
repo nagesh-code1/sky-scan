@@ -1,0 +1,211 @@
+<?xml version="1.0"?>
+<!--
+  SKY-SCAN indoor world.
+  Building interior: x in [-2, 16], y in [-5, 5], walls 2.5 m high.
+    Room A (west, x < 7)  : shelf, pillar, cabinet
+    Doorway at x = 7, y in [-1, 1]
+    Room B (east, x > 7)  : half wall along y = 0 from x = 12 to 16, crate, box, pillars
+  Drone starts on the landing pad at the origin.
+-->
+<sdf version="1.10">
+  <world name="indoor">
+    <physics name="1ms" type="ignored">
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+    <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"/>
+
+    <gravity>0 0 -9.8</gravity>
+    <scene>
+      <ambient>0.55 0.55 0.55 1</ambient>
+      <background>0.75 0.8 0.9 1</background>
+      <shadows>true</shadows>
+      <grid>false</grid>
+    </scene>
+
+    <light type="directional" name="sun">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.85 0.85 0.85 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <direction>-0.4 0.2 -0.9</direction>
+    </light>
+
+    <!-- ================= floor ================= -->
+    <model name="floor">
+      <static>true</static>
+      <link name="link">
+        <collision name="c">
+          <geometry><plane><normal>0 0 1</normal><size>40 30</size></plane></geometry>
+        </collision>
+        <visual name="v">
+          <geometry><plane><normal>0 0 1</normal><size>40 30</size></plane></geometry>
+          <material>
+            <ambient>0.45 0.45 0.43 1</ambient>
+            <diffuse>0.55 0.55 0.52 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- landing pad (visual only, flush with floor) -->
+    <model name="landing_pad">
+      <static>true</static>
+      <pose>0 0 0.002 0 0 0</pose>
+      <link name="link">
+        <visual name="pad">
+          <geometry><cylinder><radius>0.6</radius><length>0.004</length></cylinder></geometry>
+          <material><ambient>0.9 0.75 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material>
+        </visual>
+        <visual name="h_bar">
+          <pose>0 0 0.003 0 0 0</pose>
+          <geometry><box><size>0.08 0.6 0.002</size></box></geometry>
+          <material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.1 0.1 0.1 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ================= walls ================= -->
+    <model name="walls">
+      <static>true</static>
+      <!-- outer north (y = +5) -->
+      <link name="north">
+        <pose>7 5 1.25 0 0 0</pose>
+        <collision name="c"><geometry><box><size>18.2 0.2 2.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>18.2 0.2 2.5</size></box></geometry>
+          <material><ambient>0.8 0.8 0.78 1</ambient><diffuse>0.85 0.85 0.82 1</diffuse></material></visual>
+      </link>
+      <!-- outer south (y = -5) -->
+      <link name="south">
+        <pose>7 -5 1.25 0 0 0</pose>
+        <collision name="c"><geometry><box><size>18.2 0.2 2.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>18.2 0.2 2.5</size></box></geometry>
+          <material><ambient>0.8 0.8 0.78 1</ambient><diffuse>0.85 0.85 0.82 1</diffuse></material></visual>
+      </link>
+      <!-- outer west (x = -2) -->
+      <link name="west">
+        <pose>-2 0 1.25 0 0 0</pose>
+        <collision name="c"><geometry><box><size>0.2 10 2.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.2 10 2.5</size></box></geometry>
+          <material><ambient>0.8 0.8 0.78 1</ambient><diffuse>0.85 0.85 0.82 1</diffuse></material></visual>
+      </link>
+      <!-- outer east (x = 16) -->
+      <link name="east">
+        <pose>16 0 1.25 0 0 0</pose>
+        <collision name="c"><geometry><box><size>0.2 10 2.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.2 10 2.5</size></box></geometry>
+          <material><ambient>0.8 0.8 0.78 1</ambient><diffuse>0.85 0.85 0.82 1</diffuse></material></visual>
+      </link>
+      <!-- interior wall x = 7, door gap y in [-1, 1] -->
+      <link name="divider_south">
+        <pose>7 -3 1.25 0 0 0</pose>
+        <collision name="c"><geometry><box><size>0.2 4 2.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.2 4 2.5</size></box></geometry>
+          <material><ambient>0.55 0.65 0.8 1</ambient><diffuse>0.6 0.7 0.85 1</diffuse></material></visual>
+      </link>
+      <link name="divider_north">
+        <pose>7 3 1.25 0 0 0</pose>
+        <collision name="c"><geometry><box><size>0.2 4 2.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.2 4 2.5</size></box></geometry>
+          <material><ambient>0.55 0.65 0.8 1</ambient><diffuse>0.6 0.7 0.85 1</diffuse></material></visual>
+      </link>
+      <!-- door lintel (above 2.1 m, out of the flight band) -->
+      <link name="lintel">
+        <pose>7 0 2.3 0 0 0</pose>
+        <collision name="c"><geometry><box><size>0.2 2 0.4</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.2 2 0.4</size></box></geometry>
+          <material><ambient>0.55 0.65 0.8 1</ambient><diffuse>0.6 0.7 0.85 1</diffuse></material></visual>
+      </link>
+      <!-- room B half wall along y = 0, x in [12, 16] -->
+      <link name="half_wall">
+        <pose>14 0 1.25 0 0 0</pose>
+        <collision name="c"><geometry><box><size>4 0.2 2.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>4 0.2 2.5</size></box></geometry>
+          <material><ambient>0.8 0.6 0.5 1</ambient><diffuse>0.85 0.65 0.55 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- ================= obstacles ================= -->
+    <!-- Room A: shelf blocking the straight path home -> WP1 -->
+    <model name="shelf">
+      <static>true</static>
+      <pose>3 0 1.0 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.8 1.6 2.0</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.8 1.6 2.0</size></box></geometry>
+          <material><ambient>0.85 0.45 0.1 1</ambient><diffuse>0.9 0.5 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- Room A: pillar on the return path -->
+    <model name="pillar_a">
+      <static>true</static>
+      <pose>5.0 -2.2 1.25 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><cylinder><radius>0.3</radius><length>2.5</length></cylinder></geometry></collision>
+        <visual name="v"><geometry><cylinder><radius>0.3</radius><length>2.5</length></cylinder></geometry>
+          <material><ambient>0.6 0.6 0.6 1</ambient><diffuse>0.7 0.7 0.7 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- Room A: cabinet -->
+    <model name="cabinet">
+      <static>true</static>
+      <pose>2 3.4 0.8 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>1.2 1.0 1.6</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>1.2 1.0 1.6</size></box></geometry>
+          <material><ambient>0.3 0.5 0.3 1</ambient><diffuse>0.35 0.6 0.35 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- Room B: crate stack near WP3 -->
+    <model name="crate">
+      <static>true</static>
+      <pose>13 2.5 0.9 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>1.0 1.0 1.8</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>1.0 1.0 1.8</size></box></geometry>
+          <material><ambient>0.6 0.45 0.25 1</ambient><diffuse>0.7 0.5 0.3 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- Room B: box blocking WP4 -> WP5 -->
+    <model name="box_b">
+      <static>true</static>
+      <pose>12.5 -1.5 0.9 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.8 0.8 1.8</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.8 0.8 1.8</size></box></geometry>
+          <material><ambient>0.2 0.3 0.7 1</ambient><diffuse>0.25 0.35 0.8 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- Room B: pillars -->
+    <model name="pillar_b1">
+      <static>true</static>
+      <pose>9.5 -3.5 1.25 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><cylinder><radius>0.25</radius><length>2.5</length></cylinder></geometry></collision>
+        <visual name="v"><geometry><cylinder><radius>0.25</radius><length>2.5</length></cylinder></geometry>
+          <material><ambient>0.6 0.6 0.6 1</ambient><diffuse>0.7 0.7 0.7 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="pillar_b2">
+      <static>true</static>
+      <pose>10.5 3.0 1.25 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><cylinder><radius>0.25</radius><length>2.5</length></cylinder></geometry></collision>
+        <visual name="v"><geometry><cylinder><radius>0.25</radius><length>2.5</length></cylinder></geometry>
+          <material><ambient>0.6 0.6 0.6 1</ambient><diffuse>0.7 0.7 0.7 1</diffuse></material></visual>
+      </link>
+    </model>
+  </world>
+</sdf>
